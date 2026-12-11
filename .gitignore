@@ -1,0 +1,9 @@
+.bin/
+dist/
+*.tfstate*
+.terraform/
+.terraform.lock.hcl
+*.tfrc
+go.work*
+AGENTS.md
+CLAUDE.md
