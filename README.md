@@ -2,8 +2,6 @@
 
 Terraform and OpenTofu provider for [ToggleBox](https://www.togglebox.com) Cloud VPS, built on the ToggleBox User API. You authenticate with a personal access token and never need OpenNebula credentials.
 
-Status: beta. Pin the exact version: Terraform and OpenTofu only install a beta that is asked for by exact version.
-
 ## What it manages
 
 | Resource | |
@@ -27,7 +25,7 @@ terraform {
   required_providers {
     togglebox = {
       source  = "toggleboxcloud/togglebox"
-      version = "0.1.0-beta.1"
+      version = "~> 0.1"
     }
   }
 }
@@ -121,7 +119,7 @@ A release is an annotated `vX.Y.Z` or `vX.Y.Z-beta.N` tag pushed from `main`:
 git tag -a v0.2.0 -m "v0.2.0" && git push origin v0.2.0
 ```
 
-The `release` workflow runs GoReleaser: zipped binaries, `SHA256SUMS` and its GPG signature, the layout both registries expect. A tag containing `-` becomes a prerelease. Tags are never moved or reused; a bad release is fixed by the next tag. When a release needs a newer togglebox-go, tag that first and bump `go.mod` here.
+The `release` workflow runs GoReleaser: zipped binaries, `SHA256SUMS` and its GPG signature, the layout both registries expect. A tag containing `-` becomes a GitHub prerelease, which the Terraform Registry does not publish. Tags are never moved or reused; a bad release is fixed by the next tag. When a release needs a newer togglebox-go, tag that first and bump `go.mod` here.
 
 ## License
 
