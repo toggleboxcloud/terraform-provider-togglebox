@@ -368,8 +368,7 @@ func TestAccStack(t *testing.T) {
 				),
 			},
 			importStep("togglebox_ssh_key.deploy", "name", nil, "name"),
-			// A read cannot return a rule's source, so an import cannot either.
-			importStep("togglebox_security_group.web", "id", []string{"rules"}, "id"),
+			importStep("togglebox_security_group.web", "id", nil, "id"),
 			importStep("togglebox_private_network.backend", "id", []string{"template_id"}, "id"),
 			importStep("togglebox_volume.data", "id", nil, "id"),
 			importStep("togglebox_floating_ip.vip", "id", nil, "id"),
@@ -432,6 +431,47 @@ resource "togglebox_security_group" "web" {
 				},
 			},
 		},
+	})
+}
+
+const sourceConfig = `
+resource "togglebox_security_group" "web" {
+  name  = "web"
+  rules = [{ direction = "inbound", protocol = "TCP", port = "22", source = "203.0.113.7/24" }]
+}
+`
+
+// A source changed outside Terraform is drift; the same addresses spelled
+// another way are not.
+func TestAccSecurityGroupSourceDrift(t *testing.T) {
+	f := newFakeAPI(t)
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		CheckDestroy:             f.destroyed,
+		Steps: []resource.TestStep{
+			{Config: f.config(sourceConfig)},
+			{
+				PreConfig: func() {
+					f.mu.Lock()
+					defer f.mu.Unlock()
+					for _, g := range f.groups {
+						g.rules[0]["ip"] = "198.51.100.0"
+					}
+				},
+				Config: f.config(sourceConfig), PlanOnly: true, ExpectNonEmptyPlan: true,
+			},
+		},
+	})
+}
+
+// An older API that omits sources does not make every source look changed.
+func TestAccSecurityGroupSourceUnreadByOlderAPI(t *testing.T) {
+	f := newFakeAPI(t)
+	f.omitSources = true
+	resource.Test(t, resource.TestCase{
+		ProtoV6ProviderFactories: factories,
+		CheckDestroy:             f.destroyed,
+		Steps:                    []resource.TestStep{{Config: f.config(sourceConfig)}},
 	})
 }
 

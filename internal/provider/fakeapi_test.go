@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"slices"
 	"strconv"
 	"strings"
@@ -33,8 +34,9 @@ type fakeAPI struct {
 	done    map[int]bool   // destroyed VMs
 	collVer int
 
-	dropCreateResponses int // close the connection on this many VM create responses
-	throttle            int // answer this many mutations with HTTP 429 first
+	omitSources         bool // security group reads omit each rule's ip and size, like an older API
+	dropCreateResponses int  // close the connection on this many VM create responses
+	throttle            int  // answer this many mutations with HTTP 429 first
 }
 
 type fakeVM struct {
@@ -476,7 +478,7 @@ func (f *fakeAPI) route(w http.ResponseWriter, r *http.Request, seg []string, id
 			return refuse("stale_generation", "the security group list changed")
 		}
 		f.collVer++
-		f.groups[f.id()] = &fakeGroup{name: body["name"].(string), rules: fakeRules(body["rules"])}
+		f.groups[f.id()] = &fakeGroup{name: body["name"].(string), rules: f.fakeRules(body["rules"])}
 		return map[string]any{"status": false, "outcome": "indeterminate", "execution_mode": "direct", "error": []string{"We could not confirm whether the change finished."}}
 	case "security-group":
 		g := f.groups[id(1)]
@@ -496,7 +498,7 @@ func (f *fakeAPI) route(w http.ResponseWriter, r *http.Request, seg []string, id
 		case "delete":
 			delete(f.groups, id(1))
 		case "update":
-			g.rules, g.rulesV = fakeRules(body["rules"]), g.rulesV+1
+			g.rules, g.rulesV = f.fakeRules(body["rules"]), g.rulesV+1
 			return map[string]any{"status": false, "outcome": "indeterminate", "execution_mode": "direct", "error": []string{"We could not confirm whether the change finished."}}
 		}
 		return map[string]any{"operation": "security_group_" + last, "execution_mode": "direct", "outcome": "succeeded"}
@@ -505,8 +507,9 @@ func (f *fakeAPI) route(w http.ResponseWriter, r *http.Request, seg []string, id
 	return refuse("invalid_input", "unhandled route")
 }
 
-// fakeRules stores rules the way the real detail route returns them: without the source.
-func fakeRules(v any) []map[string]any {
+// fakeRules stores rules the way the real detail route returns them, with the
+// source as OpenNebula's IP and SIZE (CIDR and single-address sources only).
+func (f *fakeAPI) fakeRules(v any) []map[string]any {
 	out := []map[string]any{}
 	list, _ := v.([]any)
 	for _, item := range list {
@@ -517,6 +520,19 @@ func fakeRules(v any) []map[string]any {
 		}
 		port, _ := rule["port"].(string)
 		out = append(out, map[string]any{"protocol": rule["protocol"], "rule_type": strings.ToUpper(rule["direction"].(string)), "network": "", "range": port, "icmp_type": icmp})
+		if f.omitSources {
+			continue
+		}
+		ip, size := "", ""
+		if source, _ := rule["source"].(string); source != "" {
+			p, err := netip.ParsePrefix(source)
+			if err != nil {
+				a := netip.MustParseAddr(source)
+				p = netip.PrefixFrom(a, a.BitLen())
+			}
+			ip, size = p.Masked().Addr().String(), strconv.Itoa(1<<(p.Addr().BitLen()-p.Bits()))
+		}
+		out[len(out)-1]["ip"], out[len(out)-1]["size"] = ip, size
 	}
 	return out
 }

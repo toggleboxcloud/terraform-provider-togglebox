@@ -76,7 +76,7 @@ curl -sS -H "Authorization: Bearer $TOGGLEBOX_API_TOKEN" \
 - **An interrupted apply does not make a second VM.** Each VM is created with an ownership marker, `external_ref`, by default `terraform:<hostname>`. A create first looks for a VM with that marker and adopts it. Destroy is refused unless the VM still carries the marker in state. Other resource types have no marker: an apply killed while a volume or floating IP is being created can leave one behind.
 - **`create_before_destroy` does not work on a VM.** Hostnames are unique per service, so the new VM cannot exist beside the old one.
 - **Three VM arguments are write-only in the API.** The API never returns `ssh_public_key`, `boot_context` or `security_group_id`, so they are not checked for drift, and an import leaves them empty until the next apply records them. Terraform stores `boot_context` values in state.
-- **Security group rule sources are not checked for drift.** The API does not return a rule's `source`.
+- **Security group rule sources are compared by the addresses they cover.** `10.0.0.5` and `10.0.0.5/32` are the same source. An older API that does not return sources leaves them unchecked for drift.
 - **Replacing instead of updating.** A private network cannot be renamed and a volume cannot be resized, so changing those replaces the object.
 - **Rate limits.** The API allows 5 VM creates an hour per service, among other limits. The provider waits and retries a refusal that asks for up to two minutes; a longer one fails the apply.
 

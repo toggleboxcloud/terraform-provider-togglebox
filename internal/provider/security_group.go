@@ -48,8 +48,8 @@ func (r *securityGroupResource) Metadata(_ context.Context, req resource.Metadat
 func (r *securityGroupResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		MarkdownDescription: "A security group: a set of firewall rules that interfaces can share.\n\n" +
-			"~> **`source` is not checked for drift.** The API does not return a rule's source address, so a source " +
-			"changed outside Terraform goes unnoticed, and an imported group reads every source as empty until the next apply writes it.",
+			"A source matches when it covers the same addresses, so `10.0.0.5` and `10.0.0.5/32` are the same source. " +
+			"An older API that does not return sources leaves `source` unchecked for drift, and an import there reads every source as empty.",
 		Attributes: map[string]schema.Attribute{
 			"id":         idAttribute("Security group"),
 			"service_id": serviceIDAttribute(),
@@ -106,6 +106,9 @@ func rulesToSet(rules []tbx.SGRule) types.Set {
 			"direction": types.StringValue(rule.Direction), "protocol": types.StringValue(rule.Protocol),
 			"source": types.StringNull(), "port": types.StringNull(), "icmp_type": types.Int64Null(),
 		}
+		if rule.Source != "" {
+			m["source"] = types.StringValue(rule.Source)
+		}
 		if rule.Port != "" {
 			m["port"] = types.StringValue(rule.Port)
 		}
@@ -117,8 +120,8 @@ func rulesToSet(rules []tbx.SGRule) types.Set {
 	return types.SetValueMust(ruleType, values)
 }
 
-// read refreshes m. Reads never carry a rule's source, so when the remote
-// rules otherwise match the ones in m, m keeps its own (with their sources).
+// read refreshes m. When the remote rules match the ones in m, m keeps its
+// own, so a source keeps the spelling the configuration gave it.
 func (r *securityGroupResource) read(ctx context.Context, m *securityGroupModel, diags *diag.Diagnostics) error {
 	g, err := r.client.GetSecurityGroup(ctx, int(m.ServiceID.ValueInt64()), int(m.ID.ValueInt64()))
 	if err != nil {

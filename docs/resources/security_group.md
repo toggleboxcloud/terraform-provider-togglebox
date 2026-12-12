@@ -4,14 +4,14 @@ page_title: "togglebox_security_group Resource - togglebox"
 subcategory: ""
 description: |-
   A security group: a set of firewall rules that interfaces can share.
-  ~> source is not checked for drift. The API does not return a rule's source address, so a source changed outside Terraform goes unnoticed, and an imported group reads every source as empty until the next apply writes it.
+  A source matches when it covers the same addresses, so 10.0.0.5 and 10.0.0.5/32 are the same source. An older API that does not return sources leaves source unchecked for drift, and an import there reads every source as empty.
 ---
 
 # togglebox_security_group (Resource)
 
 A security group: a set of firewall rules that interfaces can share.
 
-~> **`source` is not checked for drift.** The API does not return a rule's source address, so a source changed outside Terraform goes unnoticed, and an imported group reads every source as empty until the next apply writes it.
+A source matches when it covers the same addresses, so `10.0.0.5` and `10.0.0.5/32` are the same source. An older API that does not return sources leaves `source` unchecked for drift, and an import there reads every source as empty.
 
 ## Example Usage
 
